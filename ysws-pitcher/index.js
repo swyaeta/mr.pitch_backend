@@ -5,9 +5,8 @@ const { App } = require("@slack/bolt");
 const Database = require("better-sqlite3");
 const express = require("express");
 const cors = require("cors");
-const path = require("path");
 
-// DATABASE
+// dataabase 
 const db = new Database("pitchy.db");
 
 db.exec(`
@@ -17,37 +16,51 @@ db.exec(`
   )
 `);
 
-// Same idea cannot be submitted again within 6 days
+// same idea cannot be submitted again within 6 days
 const SIX_DAYS = 6 * 24 * 60 * 60 * 1000;
 
-// WEBSITE URL
-const WEBSITE_URL = process.env.WEBSITE_URL || "http://localhost:3000";
 
-// SLACK BOT
+// default is now my GitHub Pages website
+const WEBSITE_URL =
+  process.env.WEBSITE_URL || "https://swyaeta.github.io/ysws-pitch-web/";
+
+// slack bot 
 const app = new App({
   token: process.env.SLACK_BOT_TOKEN,
   appToken: process.env.SLACK_APP_TOKEN,
   socketMode: true,
 });
 
-// WEBSITE SERVER
+// website server
 const server = express();
 
+// CHANGED: default allowed website is now your GitHub Pages (no path at the end)
 server.use(cors({
-  origin: process.env.WEBSITE_ORIGIN || "*"
+  origin: process.env.WEBSITE_ORIGIN || "https://swyaeta.github.io"
 }));
 
 server.use(express.json({ limit: "20kb" }));
 
-// SERVE WEBSITE FILES
-server.use(express.static(path.join(__dirname, "public")));
+// open https://YOURNAME.hackclub.app/health to check the bot is alive
+server.get("/health", (req, res) => {
+  res.send("Mr.pitch is running!");
+});
 
-// TESTER CHANNEL ONLY
-const CHANNELS = [
+// allowed channels where Mr.pitch can receive ideas
+const ALLOWED_CHANNELS = [
+  "C0CQTHV9K8A",
   "C0B9KCZU13N"
 ];
 
-// NORMALIZE IDEAS
+// stops people from pinging @channel / @here through the form
+function escapeSlack(text) {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+// normalizing ideas
 function normalizeIdea(title, description) {
   return `${title} ${description}`
     .toLowerCase()
@@ -55,7 +68,7 @@ function normalizeIdea(title, description) {
     .trim();
 }
 
-// CHECK IF IDEA ALREADY EXISTS
+// check if idea already exists
 function isDuplicate(title, description) {
   const ideaKey = normalizeIdea(title, description);
 
@@ -68,7 +81,7 @@ function isDuplicate(title, description) {
   return existing && Date.now() - existing.submitted_at < SIX_DAYS;
 }
 
-// SAVE IDEA AFTER SUCCESSFUL PUBLICATION
+// save the idea after publication
 function recordIdea(title, description) {
   const ideaKey = normalizeIdea(title, description);
 
@@ -79,12 +92,12 @@ function recordIdea(title, description) {
   `).run(ideaKey, Date.now());
 }
 
-// COUNT WORDS
+// it counts the word
 function countWords(text) {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
-// CHECK OPTIONAL WEBSITE LINKS
+// this checks for optional web links
 function isValidLink(link) {
   if (!link) return true;
 
@@ -100,8 +113,12 @@ function isValidLink(link) {
   }
 }
 
-// WEBSITE BUTTON
-function websiteButton() {
+// the website button
+function websiteButton(channelId) {
+  const websiteLink = new URL(WEBSITE_URL);
+
+  websiteLink.searchParams.set("channel", channelId);
+
   return {
     type: "actions",
     elements: [
@@ -112,14 +129,15 @@ function websiteButton() {
           text: "Pitch your idea"
         },
         style: "primary",
-        url: WEBSITE_URL
+        url: websiteLink.toString()
       }
     ]
   };
 }
 
-// CREATE AND SEND IDEA TO SLACK
+// creating and sending idea to slack
 async function publishIdea({
+  channelId,
   ysws,
   title,
   idea,
@@ -130,6 +148,11 @@ async function publishIdea({
   const submittedBy = userId
     ? `Submitted by <@${userId}>`
     : "Submitted through Mr.pitch's website";
+
+  // safe versions of the text for Slack
+  const safeYsws = escapeSlack(ysws);
+  const safeIdea = escapeSlack(idea);
+  const safeTitle = escapeSlack(title);
 
   const blocks = [
     {
@@ -144,7 +167,7 @@ async function publishIdea({
       elements: [
         {
           type: "mrkdwn",
-          text: `*YSWS:* ${ysws}`
+          text: `*YSWS:* ${safeYsws}`
         }
       ]
     },
@@ -152,7 +175,7 @@ async function publishIdea({
       type: "section",
       text: {
         type: "mrkdwn",
-        text: idea
+        text: safeIdea
       }
     },
     {
@@ -166,7 +189,7 @@ async function publishIdea({
     }
   ];
 
-  // RSVP BUTTON
+  // shows the RSVP/website link
   if (link) {
     blocks.push({
       type: "actions",
@@ -183,7 +206,7 @@ async function publishIdea({
     });
   }
 
-  // ANOTHER IDEA BUTTON
+  // a button for new idea
   blocks.push(
     { type: "divider" },
     {
@@ -193,36 +216,59 @@ async function publishIdea({
         text: "*Have another idea?*"
       }
     },
-    websiteButton()
+    websiteButton(channelId)
   );
 
-  // PUBLISH TO TESTER CHANNEL
-  for (const channel of CHANNELS) {
-    await client.chat.postMessage({
-      channel,
-      text: `${title} — ${ysws}. ${submittedBy}`,
-      blocks
-    });
-  }
+  // publish only to the original channel
+  await client.chat.postMessage({
+    channel: channelId,
+    text: `${safeTitle} — ${safeYsws}. ${submittedBy}`,
+    blocks
+  });
 }
 
-// WEBSITE FORM ENDPOINT
+// make the website come from endpoint
 server.post("/submit-idea", async (req, res) => {
   try {
+    const channelId = req.body.channel?.trim() || "";
     const ysws = req.body.ysws?.trim() || "";
     const title = req.body.hook?.trim() || "";
     const idea = req.body.description?.trim() || "";
     const link = req.body.link?.trim() || "";
 
-    // REQUIRED FIELDS
-    if (!ysws || !title || !idea) {
+    // says to fill all the fields
+    if (!channelId || !ysws || !title || !idea) {
       return res.status(400).json({
         success: false,
         message: "Please fill in all required fields."
       });
     }
 
-    // 100-WORD LIMIT
+    // only allows the two approved Slack channels
+    if (!ALLOWED_CHANNELS.includes(channelId)) {
+      return res.status(403).json({
+        success: false,
+        message: "This Slack channel is not allowed."
+      });
+    }
+
+    // there slack rejects if the hook line is more than 100 characters
+    if (title.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Your hook line must be 100 characters or fewer."
+      });
+    }
+
+    // for info of YSWS
+    if (ysws.length > 100 || idea.length > 1500) {
+      return res.status(400).json({
+        success: false,
+        message: "Your YSWS name or description is too long."
+      });
+    }
+
+    // this limits the word to only 100
     if (countWords(idea) > 100) {
       return res.status(400).json({
         success: false,
@@ -230,7 +276,7 @@ server.post("/submit-idea", async (req, res) => {
       });
     }
 
-    // OPTIONAL LINK VALIDATION
+    // it checks if the link is valid
     if (!isValidLink(link)) {
       return res.status(400).json({
         success: false,
@@ -238,7 +284,7 @@ server.post("/submit-idea", async (req, res) => {
       });
     }
 
-    // CHECK DUPLICATES
+    // this checks for the similar ideas within 6 days
     if (isDuplicate(title, idea)) {
       return res.status(409).json({
         success: false,
@@ -246,8 +292,21 @@ server.post("/submit-idea", async (req, res) => {
       });
     }
 
-    // PUBLISH TO SLACK FIRST
+    // check that Mr.pitch is a member of the original channel
+    const channelInfo = await app.client.conversations.info({
+      channel: channelId
+    });
+
+    if (!channelInfo.channel?.is_member) {
+      return res.status(403).json({
+        success: false,
+        message: "Mr.pitch must be invited to this Slack channel first."
+      });
+    }
+
+    // this publishes to slack first
     await publishIdea({
+      channelId,
       ysws,
       title,
       idea,
@@ -256,10 +315,10 @@ server.post("/submit-idea", async (req, res) => {
       client: app.client
     });
 
-    // SAVE ONLY AFTER SUCCESSFUL PUBLICATION
+    // this saves only after successful publication
     recordIdea(title, idea);
 
-    console.log("Website idea published successfully!");
+    console.log(`Website idea published successfully in ${channelId}!`);
 
     return res.status(200).json({
       success: true,
@@ -271,13 +330,15 @@ server.post("/submit-idea", async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Something went wrong while submitting your idea."
+      message: error.data?.error === "not_in_channel"
+        ? "Mr.pitch is not a member of this Slack channel."
+        : "Something went wrong while submitting your idea."
     });
   }
 });
 
-// SLACK WELCOME MESSAGE
-app.event("app_mention", async ({ say }) => {
+// the welcome mssg the bot gives
+app.event("app_mention", async ({ event, say }) => {
   await say({
     text: "Have an idea? Pitch it to Mr.pitch!",
     blocks: [
@@ -288,12 +349,12 @@ app.event("app_mention", async ({ say }) => {
           text: "*Do you have an idea?*\nClick below to pitch it on Mr.pitch's website!"
         }
       },
-      websiteButton()
+      websiteButton(event.channel)
     ]
   });
 });
 
-// START BOTH SERVERS
+// starting in the server
 (async () => {
   try {
     await app.start();
@@ -301,7 +362,7 @@ app.event("app_mention", async ({ say }) => {
     const PORT = process.env.PORT || 3000;
 
     server.listen(PORT, "0.0.0.0", () => {
-      console.log(`Mr.pitch website: http://localhost:${PORT}`);
+      console.log(`Mr.pitch website server running on port ${PORT}`);
     });
 
     console.log("Mr.pitch is active!");
