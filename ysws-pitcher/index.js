@@ -3,8 +3,11 @@ require("dotenv").config();
 
 const { App } = require("@slack/bolt");
 const Database = require("better-sqlite3");
+const express = require("express");
+const cors = require("cors");
+const path = require("path");
 
-// this saves submitted ideas so the bot remembers them after restarting
+// DATABASE
 const db = new Database("pitchy.db");
 
 db.exec(`
@@ -14,23 +17,37 @@ db.exec(`
   )
 `);
 
-// to make the idea not pitchable within 6 days
+// Same idea cannot be submitted again within 6 days
 const SIX_DAYS = 6 * 24 * 60 * 60 * 1000;
 
-// this connects the bot to Slack using the tokens from .env
+// WEBSITE URL
+const WEBSITE_URL = process.env.WEBSITE_URL || "http://localhost:3000";
+
+// SLACK BOT
 const app = new App({
   token: process.env.SLACK_BOT_TOKEN,
   appToken: process.env.SLACK_APP_TOKEN,
   socketMode: true,
 });
 
-// The working ideas will come there
+// WEBSITE SERVER
+const server = express();
+
+server.use(cors({
+  origin: process.env.WEBSITE_ORIGIN || "*"
+}));
+
+server.use(express.json({ limit: "20kb" }));
+
+// SERVE WEBSITE FILES
+server.use(express.static(path.join(__dirname, "public")));
+
+// TESTER CHANNEL ONLY
 const CHANNELS = [
-  "C0CQTHV9K8A",
   "C0B9KCZU13N"
 ];
 
-// this makes the text easier to compare by ignoring capitals and extra spaces
+// NORMALIZE IDEAS
 function normalizeIdea(title, description) {
   return `${title} ${description}`
     .toLowerCase()
@@ -38,10 +55,9 @@ function normalizeIdea(title, description) {
     .trim();
 }
 
-// THis checks whethr the idea has been submitted or not
-const saveIdeaIfNew = db.transaction((title, description) => {
+// CHECK IF IDEA ALREADY EXISTS
+function isDuplicate(title, description) {
   const ideaKey = normalizeIdea(title, description);
-  const now = Date.now();
 
   const existing = db.prepare(`
     SELECT submitted_at
@@ -49,219 +65,78 @@ const saveIdeaIfNew = db.transaction((title, description) => {
     WHERE idea_key = ?
   `).get(ideaKey);
 
-  // STops the idea from submission if its in 6-day limit
-  if (existing && now - existing.submitted_at < SIX_DAYS) {
-    return false;
-  }
+  return existing && Date.now() - existing.submitted_at < SIX_DAYS;
+}
 
-  // Otherwise, save it with the current time
+// SAVE IDEA AFTER SUCCESSFUL PUBLICATION
+function recordIdea(title, description) {
+  const ideaKey = normalizeIdea(title, description);
+
   db.prepare(`
     INSERT OR REPLACE INTO submitted_ideas
     (idea_key, submitted_at)
     VALUES (?, ?)
-  `).run(ideaKey, now);
+  `).run(ideaKey, Date.now());
+}
 
-  return true;
-});
+// COUNT WORDS
+function countWords(text) {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
 
-// Sends a welcome mssg when somone pings him
-app.event("app_mention", async ({ say }) => {
-  await say({
-    text: "Do you have an awesome idea? Pitch it to Mr.pitch!",
-    blocks: [
+// CHECK OPTIONAL WEBSITE LINKS
+function isValidLink(link) {
+  if (!link) return true;
+
+  try {
+    const parsedLink = new URL(link);
+
+    return (
+      parsedLink.protocol === "https:" ||
+      parsedLink.protocol === "http:"
+    );
+  } catch {
+    return false;
+  }
+}
+
+// WEBSITE BUTTON
+function websiteButton() {
+  return {
+    type: "actions",
+    elements: [
       {
-        type: "section",
+        type: "button",
         text: {
-          type: "mrkdwn",
-          text: "*Do you have an idea?*\nPitch it using the button below!"
-        }
-      },
-      {
-        type: "actions",
-        elements: [
-          {
-            type: "button",
-            text: {
-              type: "plain_text",
-              text: "Press me"
-            },
-            style: "primary",
-            action_id: "open_submission_form"
-          }
-        ]
+          type: "plain_text",
+          text: "Pitch your idea"
+        },
+        style: "primary",
+        url: WEBSITE_URL
       }
     ]
-  });
-});
+  };
+}
 
-// Open the idea submission form when someone clicks the button
-app.action("open_submission_form", async ({ ack, body, client }) => {
-  await ack();
+// CREATE AND SEND IDEA TO SLACK
+async function publishIdea({
+  ysws,
+  title,
+  idea,
+  link,
+  userId,
+  client
+}) {
+  const submittedBy = userId
+    ? `Submitted by <@${userId}>`
+    : "Submitted through Mr.pitch's website";
 
-  await client.views.open({
-    trigger_id: body.trigger_id,
-    view: {
-      type: "modal",
-      callback_id: "submission_modal",
-      title: {
-        type: "plain_text",
-        text: "Pitch your idea"
-      },
-      submit: {
-        type: "plain_text",
-        text: "Submit"
-      },
-      close: {
-        type: "plain_text",
-        text: "Cancel"
-      },
-      blocks: [
-        {
-          type: "input",
-          block_id: "ysws_block",
-          label: {
-            type: "plain_text",
-            text: "YSWS name"
-          },
-          element: {
-            type: "plain_text_input",
-            action_id: "ysws_name",
-            placeholder: {
-              type: "plain_text",
-              text: "Which YSWS is this for?"
-            }
-          }
-        },
-        {
-          type: "input",
-          block_id: "title_block",
-          label: {
-            type: "plain_text",
-            text: "Hook line"
-          },
-          element: {
-            type: "plain_text_input",
-            action_id: "idea_title",
-            placeholder: {
-              type: "plain_text",
-              text: "Give your idea a name"
-            }
-          }
-        },
-        {
-          type: "input",
-          block_id: "idea_block",
-          label: {
-            type: "plain_text",
-            text: "Main description (150 words max)"
-          },
-          element: {
-            type: "plain_text_input",
-            action_id: "idea_text",
-            multiline: true,
-            placeholder: {
-              type: "plain_text",
-              text: "Explain your idea in your own words..."
-            }
-          }
-        },
-        {
-          type: "input",
-          block_id: "link_block",
-          optional: true,
-          label: {
-            type: "plain_text",
-            text: "RSVP link or website link"
-          },
-          element: {
-            type: "plain_text_input",
-            action_id: "rsvp_link",
-            placeholder: {
-              type: "plain_text",
-              text: "Leave blank if you don't have one"
-            }
-          }
-        }
-      ]
-    }
-  });
-});
-
-// Check the form and publish the idea when someone submits it
-app.view("submission_modal", async ({ ack, body, view, client }) => {
-  const values = view.state.values;
-
-  // this gets everything of thw form that the person adds
-  const ysws = values.ysws_block.ysws_name.value?.trim() || "";
-  const title = values.title_block.idea_title.value?.trim() || "";
-  const idea = values.idea_block.idea_text.value?.trim() || "";
-  const link = values.link_block?.rsvp_link?.value?.trim() || "";
-
-  // This counts the word limit and other errors
-  const wordCount = idea.split(/\s+/).filter(Boolean).length;
-  const errors = {};
-
-  if (!ysws) {
-    errors.ysws_block = "Please enter the YSWS name.";
-  }
-
-  if (!title) {
-    errors.title_block = "Please enter an idea title.";
-  }
-
-  if (!idea) {
-    errors.idea_block = "Please describe your idea.";
-  } else if (wordCount > 150) {
-    errors.idea_block = "Your description must be 150 words or fewer.";
-  }
-
-  // This makes sure that the link is a valid one
-  if (link) {
-    try {
-      const parsedLink = new URL(link);
-
-      if (
-        parsedLink.protocol !== "https:" &&
-        parsedLink.protocol !== "http:"
-      ) {
-        throw new Error("Invalid URL");
-      }
-    } catch {
-      errors.link_block = "Please enter a valid website URL.";
-    }
-  }
-
-  // Its shows the errors instead of submitting it
-  if (Object.keys(errors).length > 0) {
-    await ack({
-      response_action: "errors",
-      errors
-    });
-    return;
-  }
-
-  // its checks if the same idea was already pitched within 6 days
-  const saved = saveIdeaIfNew(title, idea);
-
-  if (!saved) {
-    await ack({
-      response_action: "errors",
-      errors: {
-        title_block: "This idea has already been pitched within the 6 day limit. Try a different idea!"
-      }
-    });
-    return;
-  }
-
-  const userId = body.user.id;
-
-  // The mssg that will appear in the channel
   const blocks = [
     {
       type: "header",
       text: {
         type: "plain_text",
-        text: `# ${title}`
+        text: title
       }
     },
     {
@@ -285,13 +160,13 @@ app.view("submission_modal", async ({ ack, body, view, client }) => {
       elements: [
         {
           type: "mrkdwn",
-          text: `Submitted by <@${userId}>`
+          text: submittedBy
         }
       ]
     }
   ];
 
-  // Only shows the RSVP button if link is gievn
+  // RSVP BUTTON
   if (link) {
     blocks.push({
       type: "actions",
@@ -308,54 +183,130 @@ app.view("submission_modal", async ({ ack, body, view, client }) => {
     });
   }
 
-  // Add the button for submitting another idea
+  // ANOTHER IDEA BUTTON
   blocks.push(
-    {
-      type: "divider"
-    },
+    { type: "divider" },
     {
       type: "section",
       text: {
         type: "mrkdwn",
-        text: "*Have a new idea?*\nWant to pitch an idea?"
+        text: "*Have another idea?*"
       }
     },
-    {
-      type: "actions",
-      elements: [
-        {
-          type: "button",
-          text: {
-            type: "plain_text",
-            text: "Press Me"
-          },
-          style: "primary",
-          action_id: "open_submission_form"
-        }
-      ]
-    }
+    websiteButton()
   );
 
-  await ack();
+  // PUBLISH TO TESTER CHANNEL
+  for (const channel of CHANNELS) {
+    await client.chat.postMessage({
+      channel,
+      text: `${title} — ${ysws}. ${submittedBy}`,
+      blocks
+    });
+  }
+}
 
-  // ideas the idea to the channels
+// WEBSITE FORM ENDPOINT
+server.post("/submit-idea", async (req, res) => {
   try {
-    for (const channel of CHANNELS) {
-      await client.chat.postMessage({
-        channel,
-        text: `${title} — ${ysws}. Submitted by <@${userId}>`,
-        blocks
+    const ysws = req.body.ysws?.trim() || "";
+    const title = req.body.hook?.trim() || "";
+    const idea = req.body.description?.trim() || "";
+    const link = req.body.link?.trim() || "";
+
+    // REQUIRED FIELDS
+    if (!ysws || !title || !idea) {
+      return res.status(400).json({
+        success: false,
+        message: "Please fill in all required fields."
       });
     }
 
-    console.log("Idea published!");
+    // 100-WORD LIMIT
+    if (countWords(idea) > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Your description must be maximum 100 words."
+      });
+    }
+
+    // OPTIONAL LINK VALIDATION
+    if (!isValidLink(link)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid website URL."
+      });
+    }
+
+    // CHECK DUPLICATES
+    if (isDuplicate(title, idea)) {
+      return res.status(409).json({
+        success: false,
+        message: "This idea has already been submitted within the 6-day limit."
+      });
+    }
+
+    // PUBLISH TO SLACK FIRST
+    await publishIdea({
+      ysws,
+      title,
+      idea,
+      link,
+      userId: null,
+      client: app.client
+    });
+
+    // SAVE ONLY AFTER SUCCESSFUL PUBLICATION
+    recordIdea(title, idea);
+
+    console.log("Website idea published successfully!");
+
+    return res.status(200).json({
+      success: true,
+      message: "Your idea has been submitted!"
+    });
+
   } catch (error) {
-    console.error("Something went wrong while publishing:", error);
+    console.error("Website submission error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong while submitting your idea."
+    });
   }
 });
 
-// Shows that Mr.pitch is on
+// SLACK WELCOME MESSAGE
+app.event("app_mention", async ({ say }) => {
+  await say({
+    text: "Have an idea? Pitch it to Mr.pitch!",
+    blocks: [
+      {
+        type: "section",
+        text: {
+          type: "mrkdwn",
+          text: "*Do you have an idea?*\nClick below to pitch it on Mr.pitch's website!"
+        }
+      },
+      websiteButton()
+    ]
+  });
+});
+
+// START BOTH SERVERS
 (async () => {
-  await app.start();
-  console.log("Mr.pitch is active!!!");
+  try {
+    await app.start();
+
+    const PORT = process.env.PORT || 3000;
+
+    server.listen(PORT, "0.0.0.0", () => {
+      console.log(`Mr.pitch website: http://localhost:${PORT}`);
+    });
+
+    console.log("Mr.pitch is active!");
+
+  } catch (error) {
+    console.error("Could not start Mr.pitch:", error);
+  }
 })();

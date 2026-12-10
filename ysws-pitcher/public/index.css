@@ -105,8 +105,19 @@ body {
 
 /* OFFICE HEADING */
 .main1 {
+    position: relative;
     text-align: center;
-    margin: 65px 0 80px;
+    max-width: 1100px;
+    margin: 35px auto 65px;
+    padding-top: 5px;
+}
+
+.main1 .flag {
+    display: block;
+    width: 180px;
+    height: auto;
+    object-fit: contain;
+    margin: 0 0 18px auto;
 }
 
 .office-title {
@@ -133,7 +144,7 @@ body {
     min-height: 75px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     border-bottom: 1px solid var(--line);
 }
 
@@ -154,12 +165,6 @@ body {
     font-size: 14px;
     font-weight: 500;
     letter-spacing: 1px;
-}
-
-.flag {
-    width: 180px;
-    height: 110px;
-    object-fit: contain;
 }
 
 /* MAIN SECTION */
@@ -480,7 +485,12 @@ body {
     }
 
     .main1 {
-        margin: 50px 0 60px;
+        margin: 25px auto 50px;
+    }
+
+    .main1 .flag {
+        width: 125px;
+        margin: 0 0 14px auto;
     }
 
     .office-title {
@@ -502,11 +512,6 @@ body {
 
     .logo span {
         font-size: 10px;
-    }
-
-    .flag {
-        width: 125px;
-        height: 85px;
     }
 
     .main2 {
