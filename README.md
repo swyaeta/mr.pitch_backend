@@ -1,66 +1,29 @@
 # Mr.pitch
 
-A little Slack bot that makes sharing YSWS ideas easier!
+#### A little Slack bot that makes sharing YSWS ideas easier!
 
-Instead of having everyone drop their ideas directly into Slack channels, Mr.pitch gives people a simple form to fill out and sends their submissions to the right places.
+#### I came up with Mr.pitch after noticing that people in YSWS draft channels weren't really following the submission guidelines. Ideas were getting posted in different formats, some details were missing, and it was becoming harder to keep everything organized. So I decided to build something that could make the whole process easier and a little more structured.
 
-## What it does
+#### Instead of having everyone drop their ideas directly into Slack channels, Mr.pitch gives people a simple form to fill out and sends their submissions to the right places.
 
-- Mention `@Mr.pitch` to get started.
-- Click **Press me** to open the submission form.
-- Add your YSWS name, hook line, description, and an optional RSVP or website link.
-- Submit your idea, and Mr.pitch posts it to the configured channels.
-- Each post includes the person who submitted it and an RSVP button if a link was provided.
-- Every post also has another **Press Me** button, so people can pitch their next idea without having to mention the bot again.
+#### Building Mr.pitch involved a LOT of trial and error. I watched probably 100 YouTube tutorials, used AI for help, and spent hours debugging, setting up the server, and connecting everything. Hackatime mainly tracks coding in the editor, so all the terminal work, configuration, and deployment aren't reflected in my recorded hours. I learned a lot along the way!
 
-## A few rules
+#### The frontend is hosted on GitHub Pages, and the backend runs on Hack Club Nest. The website communicates with the backend through an Express API running on port 3000.
 
-- Descriptions can be up to 150 words.
-- The YSWS name, hook line, and description are required.
-- The RSVP or website link is optional.
-- The same idea can't be submitted again within 6 days, even by a different person.
-- Different ideas from the same person are completely fine!
+#### I'm currently using Cloudflare Tunnel to connect the website to the backend. There's also a /health endpoint to check if the backend is responding.
 
-The duplicate check compares the hook line and description after making the text lowercase and removing extra spaces. It doesn't detect ideas that are written differently but mean the same thing.
+### First, clone or download the project and install the dependencies:
 
-## Where ideas go
+npm install
 
-Mr.pitch currently sends submissions to:
+Create a .env file and add your Slack credentials:
 
-- `#ysws-drafts`
-- `#mrpitch-tester`
+SLACK_BOT_TOKEN=your_bot_token
+SLACK_APP_TOKEN=your_app_token
 
-These channels are configured in `index.js`. Adding Mr.pitch to another Slack channel won't automatically make it post there.
+Then start the bot:
 
-## Built with
-
-- Node.js
-- Slack Bolt
-- SQLite (`better-sqlite3`)
-- dotenv
-
-## Running it locally
-
-1. Clone or download this project.
-2. Install the dependencies:
-   npm install
-
-
-
-3. Create a `.env` file and add your Slack credentials:
-   SLACK_BOT_TOKEN=your_bot_token
-   SLACK_APP_TOKEN=your_app_token
-
-
-4. Start the bot:
-   node index.js
+node index.js
 
 If everything is set up correctly, the terminal should show:
-
-`Mr.pitch is active!!!`
-
-The bot needs to keep running for it to respond. If the terminal process stops or the computer shuts down, Mr.pitch goes offline.
-
-## A little note
-
-Submissions are stored in a local SQLite database called `pitchy.db`, so the 6-day duplicate limit stays in place even after restarting the bot. Keep that database file if you want to preserve the submission history.
+Mr.pitch is active!!!
