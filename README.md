@@ -23,6 +23,8 @@
 <img width="1127" height="538" alt="Screenshot (2156)" src="https://github.com/user-attachments/assets/0fe7f9b6-9517-4024-bc3d-0a4555b15513" />
 
 ### It's not a offical bot but a demo/idea, for the Hack Club developers 
+
+### Wanna check the website:https://swyaeta.github.io/mr.pitch_frontend/
 ## To run locally,
 First, clone or download the project and install the dependencies:
 
