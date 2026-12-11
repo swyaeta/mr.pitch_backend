@@ -12,7 +12,17 @@
 #### The frontend is hosted on GitHub Pages, and the backend runs on Hack Club Nest. The website communicates with the backend through an Express API running on port 3000.
 
 #### I'm currently using Cloudflare Tunnel to connect the website to the backend. There's also a /health endpoint to check if the backend is responding.
+## Process:
+<img width="1268" height="381" alt="Screenshot (2152)" src="https://github.com/user-attachments/assets/3fc1b227-f530-4630-b156-e4bc1e0fb252" />
 
+<img width="1920" height="1080" alt="Screenshot (2153)" src="https://github.com/user-attachments/assets/af33011d-5d0a-4af5-b50a-c7724b6808b9" />
+
+
+<img width="1920" height="1080" alt="Screenshot (2154)" src="https://github.com/user-attachments/assets/28f3e6da-d3a7-4c99-9cb8-6b9d2b2fbe4b" />
+
+<img width="1127" height="538" alt="Screenshot (2156)" src="https://github.com/user-attachments/assets/0fe7f9b6-9517-4024-bc3d-0a4555b15513" />
+
+### It's not a offical bot but a demo/idea, for the Hack Club developers 
 ## To run locally,
 First, clone or download the project and install the dependencies:
 
