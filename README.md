@@ -12,7 +12,8 @@
 
 #### I'm currently using Cloudflare Tunnel to connect the website to the backend. There's also a /health endpoint to check if the backend is responding.
 
-### First, clone or download the project and install the dependencies:
+## To run locally,
+First, clone or download the project and install the dependencies:
 
 npm install
 
