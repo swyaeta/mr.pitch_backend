@@ -24,7 +24,7 @@
 
 ### It's not a offical bot but a demo/idea, for the Hack Club developers 
 
-### Wanna check the website:https://swyaeta.github.io/mr.pitch_frontend/
+### Wanna check the website:https://swyaeta.github.io/mr.pitch_frontend/  ( this won't work, you have to join the channel)
 ## To run locally,
 First, clone or download the project and install the dependencies:
 
