@@ -1,6 +1,6 @@
 # Mr.pitch
 
-(if u wanna review/text the bot :https://hackclub.enterprise.slack.com/archives/C0CQTHV9K8A)
+(if u wanna review/text the bot :(https://hackclub.enterprise.slack.com/archives/C0CQTHV9K8A) join there and test it
 #### A little Slack bot that makes sharing YSWS ideas easier!
 
 #### I came up with Mr.pitch after noticing that people in YSWS draft channels weren't really following the submission guidelines. Ideas were getting posted in different formats, some details were missing, and it was becoming harder to keep everything organized. So I decided to build something that could make the whole process easier and a little more structured.
