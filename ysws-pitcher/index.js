@@ -49,7 +49,8 @@ server.get("/health", (req, res) => {
 // allowed channels where Mr.pitch can receive ideas
 const ALLOWED_CHANNELS = [
   "C0CQTHV9K8A",
-  "C0B9KCZU13N"
+  "C0B9KCZU13N",
+  "COCT49645UL"
 ];
 
 // stops people from pinging @channel / @here through the form
