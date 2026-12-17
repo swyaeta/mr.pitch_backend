@@ -6,7 +6,7 @@
 #### I came up with Mr.pitch after noticing that people in YSWS draft channels weren't really following the submission guidelines. Ideas were getting posted in different formats, some details were missing, and it was becoming harder to keep everything organized. So I decided to build something that could make the whole process easier and a little more structured.
 
 #### Instead of having everyone drop their ideas directly into Slack channels, Mr.pitch gives people a full website is connected with the backend to fill out and sends their submissions to the right channels.
-
+(https://swyaeta.github.io/mr.pitch_frontend/)
 #### Building Mr.pitch involved a LOT of trial and error. I watched probably 100 YouTube tutorials, used AI for help, and spent hours debugging, setting up the server, and connecting everything. Hackatime mainly tracks coding in the editor, so all the terminal work, configuration, and deployment aren't reflected in my recorded hours. I learned a lot along the way!
 
 #### The frontend is hosted on GitHub Pages, and the backend runs on Hack Club Nest. The website communicates with the backend through an Express API running on port 3000.
